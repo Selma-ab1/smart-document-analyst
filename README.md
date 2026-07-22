@@ -1,245 +1,320 @@
-# Smart Document Analyst
+# 🧠 Smart Document Analyst
 
-A multi-agent AI system for document classification and analysis using PyTorch deep learning.
+> A privacy-first, multi-agent AI pipeline for classifying documents, extracting structured data, generating local-LLM summaries, and validating results with a human in the loop.
 
-## Project Overview
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-Deep%20Learning-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-TF--IDF-F7931E?logo=scikitlearn&logoColor=white)](https://scikit-learn.org/)
+[![License](https://img.shields.io/badge/License-Educational-blue.svg)](#-license)
+[![GitHub](https://img.shields.io/badge/GitHub-salma--abarkane-181717?logo=github)](https://github.com/salma-abarkane)
 
-**Smart Document Analyst** is an Integrated Project for building Multi-Agent AI Systems. The system classifies documents (CV, Invoice, Report) using a PyTorch neural network with TF-IDF features, extracts key information, generates summaries with Ollama, and includes human-in-the-loop approval before final report generation.
+Smart Document Analyst turns unstructured text into an auditable analysis through a coordinated set of specialist agents. It combines a PyTorch classifier, TF-IDF features, category-aware extraction, local inference with Ollama, deterministic fallback logic, and an explicit approval checkpoint before a report is produced.
 
-See `ARCHITECTURE.md` for the agent roles, workflow, tool schemas, and system design.
+**Supported documents:** CV · Invoice · Report
 
-## Features
+---
 
-- **Multi-Agent System**: 4 specialized agents working together
-  - OrchestratorAgent: Coordinates workflow
-  - ClassifierAgent: Classifies documents using PyTorch
-  - ExtractionAgent: Extracts key information
-  - SummaryAgent: Generates summaries
-- **PyTorch Deep Learning Model**: Neural network classifier
-- **TF-IDF + Neural Network**: Text feature extraction
-- **Ollama LLM Summarization**: Local `phi3:latest` model used by the summary agent
-- **Human-in-the-loop Checkpoint**: User approval before final report
-- **JSON Logging**: Timestamped logs for all agent actions
-- **Error Handling**: Empty input, missing files, invalid output
-- **Simple CLI Application**: Easy to use interface
+# 🎥 Live Demo
 
-## Project Structure
+Watch the complete project demonstration on YouTube.
+
+▶️ **Demo Video:** https://youtu.be/DtmOitgr61c
+
+This demonstration showcases the complete end-to-end workflow of the Smart Document Analyst system, including:
+
+- Multi-Agent document orchestration
+- Deep Learning document classification
+- Structured information extraction
+- AI-generated document summarization
+- Human-in-the-Loop validation
+- Final report generation
+
+> **Tip:** If GitHub does not display the embedded video, simply click the YouTube link above to watch the full demonstration.
+
+---
+
+## ✨ Highlights
+
+- **Multi-agent orchestration** — separates coordination, classification, extraction, and summarization into focused components.
+- **Deep-learning classification** — applies a PyTorch feed-forward network to TF-IDF document representations.
+- **Structured information extraction** — identifies category-specific fields alongside dates, amounts, email addresses, and keywords.
+- **Private local summarization** — uses `phi3:latest` through Ollama, keeping inference on the local machine.
+- **Resilient fallback path** — switches to rule-based summarization when the local LLM is unavailable or returns an error.
+- **Human-in-the-loop control** — requires review and approval before accepting an analysis.
+- **Traceable execution** — records timestamped agent activity as JSON for inspection and debugging.
+- **Reproducible evaluation** — persists accuracy, a confusion matrix, and a per-class classification report.
+- **CLI workflow** — supports document analysis, model training, log inspection, and report generation from one interface.
+
+---
+
+## 🏗️ System Architecture
+
+`OrchestratorAgent` owns the workflow state and coordinates three specialist agents from ingestion to approval.
 
 ```text
-smart_document_analyst/
-|-- app/
-|   |-- agents.py
-|   |-- logger.py
-|   |-- main.py
-|   `-- tools.py
-|-- data/
-|   `-- dataset.csv
-|-- logs/
-|   `-- agent_logs.json
-|-- model/
-|   |-- document_classifier.pt
-|   |-- document_classifier_label_encoder.pkl
-|   |-- document_classifier_vectorizer.pkl
-|   `-- train_model.py
-|-- ARCHITECTURE.md
-|-- final_report.txt
-|-- README.md
-`-- requirements.txt
+                         ┌─────────────────────┐
+                         │    Document Text    │
+                         └──────────┬──────────┘
+                                    ↓
+                         ┌─────────────────────┐
+                         │  OrchestratorAgent  │
+                         └──────────┬──────────┘
+                                    ↓
+                         ┌─────────────────────┐
+                         │   ClassifierAgent   │
+                         │  CV · Invoice ·     │
+                         │       Report        │
+                         └──────────┬──────────┘
+                                    ↓
+                         ┌─────────────────────┐
+                         │   ExtractionAgent   │
+                         │  Structured Fields  │
+                         └──────────┬──────────┘
+                                    ↓
+                         ┌─────────────────────┐
+                         │    SummaryAgent     │
+                         │ Ollama / Rule-based │
+                         └──────────┬──────────┘
+                                    ↓
+                         ┌─────────────────────┐
+                         │   Human Approval    │
+                         └──────────┬──────────┘
+                                    ↓
+                         ┌─────────────────────┐
+                         │    Final Report     │
+                         └─────────────────────┘
 ```
 
-## Installation
+### Agent responsibilities
 
-1. Open a terminal in the project folder:
+| Agent | Responsibility |
+|---|---|
+| `OrchestratorAgent` | Coordinates the pipeline, maintains state, and enforces the approval checkpoint. |
+| `ClassifierAgent` | Loads the trained PyTorch artifacts and predicts the document category and confidence. |
+| `ExtractionAgent` | Extracts structured, category-aware information from the source text. |
+| `SummaryAgent` | Requests a local Ollama summary and invokes the rule-based fallback when needed. |
+
+For detailed tool contracts and agent behavior, see [`ARCHITECTURE.md`](smart_document_analyst/ARCHITECTURE.md).
+
+---
+
+## 🧬 Classification Model
+
+Documents are converted into sparse TF-IDF vectors using unigrams and bigrams. Those features are passed to a fully connected PyTorch network trained with cross-entropy loss, Adam optimization, learning-rate scheduling, and early stopping.
+
+```text
+TF-IDF Features (up to 1,000)
+              ↓
+          Dense(256)
+              ↓
+             ReLU
+              ↓
+         Dropout(0.3)
+              ↓
+          Dense(128)
+              ↓
+             ReLU
+              ↓
+         Dropout(0.3)
+              ↓
+   Output Layer (3 classes)
+              ↓
+      CV · Invoice · Report
+```
+
+---
+
+## 📊 Model Performance
+
+The training pipeline evaluates the best checkpoint on a held-out test split. No hard-coded benchmark figures are reported in this README; results are generated from the current dataset and saved with the model artifacts.
+
+- **Accuracy** measures overall classification correctness.
+- **Confusion matrix** exposes class-level error patterns across CV, invoice, and report predictions.
+- **Classification report** records precision, recall, and F1-score for each class, together with aggregate metrics.
+- **Evaluation artifact** is written to `smart_document_analyst/model/evaluation_results.json` after training.
+
+This keeps performance claims reproducible and tied to the exact dataset and training run.
+
+---
+
+# 📸 Application Preview
+
+## Main Menu
+
+![Main Menu](assets/menu.png)
+
+## Document Analysis
+
+![Document Analysis](assets/analysis.png)
+
+## Human Approval
+
+![Human Approval](assets/approval.png)
+
+---
+
+## 🗂️ Project Structure
+
+```text
+smart_document_analyst-main/
+├── assets/
+│   ├── analysis.png
+│   ├── approval.png
+│   └── menu.png
+├── smart_document_analyst/
+│   ├── app/
+│   │   ├── agents.py
+│   │   ├── logger.py
+│   │   ├── main.py
+│   │   └── tools.py
+│   ├── data/
+│   │   └── dataset.csv
+│   ├── logs/
+│   │   ├── agent_logs.json
+│   │   ├── edge_case_agent_logs.json
+│   │   └── edge_case_results.json
+│   ├── model/
+│   │   ├── document_classifier.pt
+│   │   ├── document_classifier_label_encoder.pkl
+│   │   ├── document_classifier_vectorizer.pkl
+│   │   ├── evaluation_results.json
+│   │   └── train_model.py
+│   ├── tests/
+│   │   └── run_edge_case_checks.py
+│   ├── ARCHITECTURE.md
+│   ├── EDGE_CASES.md
+│   ├── final_report.txt
+│   └── requirements.txt
+└── README.md
+```
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- Python 3.10 or later
+- [Ollama](https://ollama.com/) for local LLM summarization
+
+### 1. Clone the repository
 
 ```bash
+git clone https://github.com/salma-abarkane/smart_document_analyst.git
 cd smart_document_analyst
 ```
 
-2. Install required dependencies:
+### 2. Create and activate a virtual environment
 
 ```bash
-pip install -r requirements.txt
+python3 -m venv .venv
+source .venv/bin/activate
 ```
 
-3. Make sure Ollama is installed and the local summary model is available:
+On Windows:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+```
+
+### 3. Install dependencies
 
 ```bash
-ollama list
+pip install --upgrade pip
+pip install -r smart_document_analyst/requirements.txt
 ```
 
-The project is configured to use:
-
-```text
-phi3:latest
-```
-
-4. Train the model if the model files are missing or if you want to retrain it:
+### 4. Prepare the local LLM
 
 ```bash
-python model/train_model.py
+ollama pull phi3:latest
+ollama serve
 ```
 
-5. Run the application:
+The application remains usable without Ollama by falling back to deterministic, rule-based summaries.
+
+### 5. Run the application
 
 ```bash
+cd smart_document_analyst
 python app/main.py
 ```
 
-## Required Files
+---
 
-The project must contain the following files before running the application:
+## 🏋️ Training the Classifier
 
-```text
-data/dataset.csv
-model/document_classifier.pt
-model/document_classifier_vectorizer.pkl
-model/document_classifier_label_encoder.pkl
-```
-
-If the model files are missing, run:
+From the inner project directory:
 
 ```bash
+cd smart_document_analyst
 python model/train_model.py
 ```
 
-## Usage
-
-### Menu Options
-
-1. **Analyze a document**: Enter document text for classification
-2. **Train the model**: Retrain the PyTorch model
-3. **View logs**: View agent activity logs
-4. **Generate final report**: Create final analysis report
-5. **Exit**: Exit the application
-
-### Document Types
-
-The system classifies documents into three categories:
-
-- **CV**: Resumes and professional profiles
-- **Invoice**: Billing and payment documents
-- **Report**: Financial and business reports
-
-## Model Architecture
+Training produces the following versioned artifacts:
 
 ```text
-Input (TF-IDF features)
-  |
-Dense(256) + ReLU + Dropout(0.3)
-  |
-Dense(128) + ReLU + Dropout(0.3)
-  |
-Dense(num_classes) + Softmax
-  |
-Output: Classification
+model/document_classifier.pt
+model/document_classifier_vectorizer.pkl
+model/document_classifier_label_encoder.pkl
+model/evaluation_results.json
 ```
 
-## Agent Workflow
+The model can also be retrained interactively through option `2` in the CLI.
+
+---
+
+## 💻 CLI Workflow
 
 ```text
-Document Text
-  |
-[ClassifierAgent] -> Classify (CV/Invoice/Report)
-  |
-[ExtractionAgent] -> Extract key information
-  |
-[SummaryAgent] -> Generate summary with Ollama (fallback to rule-based summary if unavailable)
-  |
-[Human Approval] -> User confirms analysis
-  |
-[Final Report] -> Generate report
-```
-
-## Error Handling
-
-The system handles:
-- Empty document input
-- Missing model files
-- Invalid classification output
-- File I/O errors
-
-## Logging
-
-All agent actions are logged in JSON format with timestamps:
-
-```json
-{
-  "timestamp": "2024-01-15T10:30:00",
-  "agent": "ClassifierAgent",
-  "action": "classifying_document",
-  "details": {"text_length": 150}
-}
-```
-
-## Example Usage
-
-```text
-============================================================
-       SMART DOCUMENT ANALYST
-       Multi-Agent AI System
-============================================================
-
-MAIN MENU
-----------------------------------------
 1. Analyze a document
 2. Train the model
 3. View logs
 4. Generate final report
 5. Exit
-----------------------------------------
-
-Enter your choice (1-5): 1
-
-Enter the document text (paste or type):
-----------------------------------------
-(Paste your document here)
-(Press Enter twice to finish)
 ```
 
-## Technical Details
+Choose **Analyze a document**, paste the source text, and submit an empty line twice. The orchestrator returns a predicted category, confidence score, extracted fields, and summary for review. Approved analyses remain available to the report generator.
 
-- **Framework**: PyTorch
-- **Feature Extraction**: TF-IDF (1000 features, unigrams + bigrams)
-- **Training**: Adam optimizer, CrossEntropyLoss
-- **Early Stopping**: Patience of 10 epochs
-- **Evaluation**: Accuracy, Confusion Matrix
-- **LLM Backend**: Ollama using `phi3:latest` for local summary generation
+---
 
-## Evaluation Results
+## 🛡️ Reliability & Observability
 
-The trained PyTorch model is evaluated automatically after training.
+- Validates empty document input and missing model artifacts.
+- Handles classification, extraction, summarization, and file I/O failures.
+- Falls back gracefully when the Ollama API is unavailable.
+- Logs agent, action, timestamp, status, and contextual details as JSON.
+- Includes edge-case checks for invalid and unexpected inputs.
+- Prevents an unreviewed result from silently becoming an accepted report.
 
-The evaluation artifact is saved in:
+---
 
-```text
-model/evaluation_results.json
-```
+## 🧰 Technology Stack
 
-This file contains:
-- accuracy
-- class labels
-- confusion matrix
-- classification report
+| Layer | Technology |
+|---|---|
+| Application | Python CLI |
+| Deep learning | PyTorch |
+| Feature engineering | TF-IDF, scikit-learn |
+| Local LLM | Ollama with `phi3:latest` |
+| Architecture | Multi-agent system |
+| Governance | Human-in-the-loop validation |
+| Observability | Structured JSON logging |
 
-## Requirements Met
+---
 
-- Multi-agent system (4 agents)
-- Orchestrator agent
-- At least 2 specialist agents
-- PyTorch deep learning model
-- DL model as functional tool
-- Ollama LLM integrated into the summary agent
-- Human-in-the-loop checkpoint
-- JSON logging with timestamps
-- Error handling
-- Final report generation
-- Simple CLI application
-- Model evaluation saved to JSON (accuracy, confusion matrix, classification report)
+## 📄 License
 
-## License
+This repository is an educational project. Its source code and artifacts are provided for learning, demonstration, and portfolio purposes.
 
-This project is for educational purposes.
+---
 
-## Author
+## 👩‍💻 Author
 
-Created for: Integrated Project - Building Multi-Agent AI Systems
+**Salma Abarkane**  
+AI & Machine Learning Engineer
+
+[LinkedIn](https://linkedin.com/in/salma-abarkane) · [GitHub](https://github.com/salma-abarkane)
+
+<!-- README updated -->
